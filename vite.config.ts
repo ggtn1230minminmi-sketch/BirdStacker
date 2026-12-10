@@ -5,8 +5,8 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
-  base: '/BirdStacker/',
   return {
+      base: '/BirdStacker/',
     plugins: [
       react(),
       tailwindcss(),
