@@ -1,0 +1,2810 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BirdStacker - 野鳥フィールドノート</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap');
+
+    :root {
+      --bg-page: #f2f4f2;
+      --forest-header: #163828;
+      --forest-primary: #214e39;
+      --forest-accent: #2d6a4f;
+      --forest-soft: #eef5f0;
+      --forest-border: #9ec5b0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: #111827;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .app-wrap {
+      max-width: 600px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding-bottom: 88px;
+    }
+
+    /* 待機時の点線枠カード */
+    .standby-dashed-card {
+      background-color: #ffffff;
+      border: 2px dashed #8db59f;
+      border-radius: 22px;
+    }
+
+    /* ボトムシート・モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 600px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 24px 24px 0 0;
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.22);
+    }
+
+    @media (min-width: 640px) {
+      .modal-sheet {
+        border-radius: 24px;
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
+      }
+    }
+
+    /* タイムライン縦線と丸印 */
+    .timeline-list {
+      position: relative;
+      padding-left: 24px;
+    }
+
+    .timeline-list::before {
+      content: "";
+      position: absolute;
+      left: 7px;
+      top: 10px;
+      bottom: 10px;
+      width: 2px;
+      background: #b7d3c2;
+    }
+
+    .timeline-row {
+      position: relative;
+    }
+
+    .timeline-row::before {
+      content: "";
+      position: absolute;
+      left: -21px;
+      top: 10px;
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2.5px solid #2d6a4f;
+    }
+
+    .timeline-row.is-memo::before {
+      border-color: #d97706;
+      background: #fef3c7;
+    }
+
+    /* トースト通知 */
+    #toastNotice {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 120;
+      background: #111827;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+      white-space: nowrap;
+    }
+
+    #toastNotice.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- トースト通知 -->
+  <div id="toastNotice" role="status" aria-live="polite"></div>
+
+  <!-- 写真選択用隠しインプット -->
+  <input type="file" id="hiddenPhotoInput" accept="image/*" multiple class="hidden" />
+
+  <div class="app-wrap">
+    <!-- 深緑ヘッダー (#163828) -->
+    <header class="sticky top-0 z-30 bg-[#163828] text-white px-4 py-3 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- 双眼鏡アイコン -->
+          <div class="w-10 h-10 rounded-full bg-[#244c39] border border-white/15 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-[#a7d7be]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="6.5" cy="15.5" r="3.5"></circle>
+              <circle cx="17.5" cy="15.5" r="3.5"></circle>
+              <path d="M10 15.5h4"></path>
+              <path d="M3.5 13.5 6 6.5a2 2 0 0 1 1.9-1.3h1.6v8"></path>
+              <path d="M20.5 13.5 18 6.5a2 2 0 0 0-1.9-1.3h-1.6v8"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none">BirdStacker</h1>
+              <span class="text-[10px] font-bold bg-[#26563f] text-[#b7e4c7] px-2 py-0.5 rounded-md border border-white/10 shrink-0">
+                野鳥記録帳
+              </span>
+            </div>
+            <p class="text-[11px] text-[#b7d3c2] mt-1 truncate">
+              探鳥開始 → サクッと記録 → 探鳥地ごとに自動まとめ
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnOpenSpecies" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-[11px] font-bold border border-white/15 transition flex flex-col items-center leading-tight">
+            <span>📊 観察種</span>
+          </button>
+          <button type="button" id="btnOpenSearch" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-[11px] font-bold border border-white/15 transition flex flex-col items-center leading-tight">
+            <span>🔍 検索</span>
+          </button>
+          <button type="button" id="btnOpenManage" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-[11px] font-bold border border-white/15 transition flex flex-col items-center leading-tight">
+            <span>💾 管理</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="px-3.5 pt-4 space-y-4">
+      <!-- 待機時：点線枠の白カード -->
+      <section id="standbySection" class="space-y-2.5">
+        <div class="standby-dashed-card px-5 py-6 text-center shadow-sm">
+          <div class="text-2xl mb-1.5">📍</div>
+          <h2 class="text-lg font-extrabold text-slate-900">新しい探鳥をはじめますか？</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
+            探鳥地を入れて開始すると、見つけた鳥を連続メモでき、終了時に1つのブロックにまとまります。
+          </p>
+          <div class="mt-4">
+            <button
+              type="button"
+              id="btnOpenStartModal"
+              class="px-7 py-3 rounded-xl bg-[#214e39] hover:bg-[#163828] active:scale-[0.99] text-white font-extrabold text-sm shadow transition inline-flex items-center justify-center gap-2"
+            >
+              <span>▶ 探鳥開始</span>
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="btnOpenPastModal"
+          class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 font-bold text-xs border border-slate-200 shadow-sm transition flex items-center justify-center gap-1.5"
+        >
+          <span>📅 過去の探鳥記録を追加</span>
+        </button>
+      </section>
+
+      <!-- 探鳥中：深緑アクティブカード -->
+      <section id="activeSection" class="hidden rounded-2xl overflow-hidden shadow-lg border-2 border-[#214e39] bg-white">
+        <div class="bg-[#163828] text-white p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-xs text-[#b7e4c7] font-bold">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>探鳥中</span>
+                <span id="activeMetaLabel"></span>
+              </div>
+              <h2 id="activeLocationTitle" class="text-xl font-extrabold mt-0.5 truncate"></h2>
+            </div>
+            <button
+              type="button"
+              id="btnFinishActive"
+              class="px-3.5 py-2 rounded-xl bg-[#d8f3dc] hover:bg-white text-[#163828] font-extrabold text-xs shadow transition shrink-0"
+            >
+              ■ 探鳥を終了
+            </button>
+          </div>
+
+          <!-- 開始時刻・終了予定時刻（自由に編集可能） -->
+          <div class="flex flex-wrap items-center gap-2 bg-white/10 rounded-xl px-3 py-2 text-xs">
+            <span class="font-bold text-[#d8f3dc]">🕒 開始:</span>
+            <input type="time" id="activeStartInput" class="px-2 py-1 rounded-lg bg-white text-slate-900 font-bold text-xs" />
+            <span class="font-bold text-[#d8f3dc]">〜 終了予定:</span>
+            <input type="time" id="activeEndInput" class="px-2 py-1 rounded-lg bg-white text-slate-900 font-bold text-xs" />
+          </div>
+
+          <!-- アクションボタン -->
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="btnActiveAddBird" class="py-2.5 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow transition">
+              ＋ 鳥を記録
+            </button>
+            <button type="button" id="btnActiveAddMemo" class="py-2.5 px-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-extrabold text-xs shadow transition">
+              ＋ フィールドメモ
+            </button>
+            <button type="button" id="btnActiveAddPhoto" class="py-2.5 px-2 rounded-xl bg-sky-200 hover:bg-sky-100 text-slate-950 font-extrabold text-xs shadow transition">
+              📷 写真追加
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 space-y-4">
+          <div id="activeBadgesRow" class="flex flex-wrap gap-2"></div>
+
+          <!-- 探鳥中の写真 -->
+          <div id="activePhotosArea" class="hidden space-y-1.5">
+            <div id="activePhotosCountLabel" class="text-xs font-extrabold text-slate-700"></div>
+            <div id="activePhotosStrip" class="flex gap-2 overflow-x-auto pb-1"></div>
+          </div>
+
+          <!-- 探鳥中タイムライン -->
+          <div>
+            <div class="text-xs font-extrabold text-slate-600 mb-2">📌 観察タイムライン</div>
+            <div id="activeTimelineContainer" class="timeline-list space-y-2"></div>
+          </div>
+
+          <!-- 探鳥全体の総括メモ -->
+          <div class="p-3 rounded-xl bg-[#eef5f0] border border-[#b7d3c2]">
+            <label for="activeSummaryMemoInput" class="block text-xs font-extrabold text-[#163828] mb-1">
+              📔 総括・感想メモ
+            </label>
+            <textarea
+              id="activeSummaryMemoInput"
+              rows="2"
+              placeholder="全体の感想、環境や天候の変化、次回へのメモなど..."
+              class="w-full px-3 py-2 rounded-xl bg-white border border-[#9ec5b0] text-sm text-slate-900 focus:outline-none"
+            ></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- 過去の探鳥記録ヘッダー -->
+      <div class="flex items-center justify-between pt-1">
+        <div class="flex items-center gap-1.5">
+          <span class="text-sm">🌲</span>
+          <h2 class="text-xs sm:text-sm font-extrabold text-slate-800">過去の探鳥記録（探鳥地グループ）</h2>
+        </div>
+        <span id="pastSessionsCountBadge" class="text-xs font-bold bg-slate-200/80 text-slate-700 px-2.5 py-0.5 rounded-full">
+          0件
+        </span>
+      </div>
+
+      <!-- 過去の探鳥記録カード一覧 -->
+      <section id="pastSessionsList" class="space-y-4"></section>
+    </main>
+  </div>
+
+  <!-- ==================== モーダル・ボトムシート群 ==================== -->
+
+  <!-- 1. 探鳥を開始するモーダル（ボトムシート形式） -->
+  <div id="startModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+          <span>📍</span>
+          <span>探鳥を開始する</span>
+        </h3>
+        <button type="button" data-close-modal="startModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">
+          ✕
+        </button>
+      </div>
+
+      <div>
+        <label for="startLocInput" class="block text-xs font-extrabold text-slate-700 mb-1">
+          探鳥地名 <span class="text-rose-600">*</span>
+        </label>
+        <input
+          type="text"
+          id="startLocInput"
+          placeholder="例: 大洗海岸、涸沼、明治神宮"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#214e39]"
+        />
+        <div id="startLocHistoryChips" class="flex flex-wrap gap-1.5 mt-2"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="startWeatherSelect" class="block text-xs font-extrabold text-slate-700 mb-1">
+            天気（任意）
+          </label>
+          <select id="startWeatherSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900">
+            <option value="☀️ 晴れ">☀️ 晴れ</option>
+            <option value="⛅ 曇り">⛅ 曇り</option>
+            <option value="🌧️ 雨">🌧️ 雨</option>
+            <option value="❄️ 雪">❄️ 雪</option>
+            <option value="🌬️ 風強">🌬️ 風強</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="startTimeField" class="block text-xs font-extrabold text-slate-700 mb-1">
+            開始時刻
+          </label>
+          <input
+            type="time"
+            id="startTimeField"
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-100 text-sm font-extrabold text-slate-900 focus:bg-white focus:border-[#214e39]"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="startNoteInput" class="block text-xs font-extrabold text-slate-700 mb-1">
+          探鳥メモ（任意）
+        </label>
+        <input
+          type="text"
+          id="startNoteInput"
+          placeholder="例: 干潮狙い、シギ・チドリ中心"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#214e39]"
+        />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" data-close-modal="startModal" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm">
+          キャンセル
+        </button>
+        <button type="button" id="btnConfirmStart" class="py-3 rounded-xl bg-[#214e39] hover:bg-[#163828] text-white font-extrabold text-sm shadow">
+          この場所で探鳥開始
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 過去の探鳥記録を追加モーダル -->
+  <div id="pastModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">📅 過去の探鳥記録を追加</h3>
+        <button type="button" data-close-modal="pastModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">
+          ✕
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="pastDateField" class="block text-xs font-extrabold text-slate-700 mb-1">日付</label>
+          <input type="date" id="pastDateField" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label for="pastWeatherField" class="block text-xs font-extrabold text-slate-700 mb-1">天気</label>
+          <select id="pastWeatherField" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold">
+            <option value="☀️ 晴れ">☀️ 晴れ</option>
+            <option value="⛅ 曇り">⛅ 曇り</option>
+            <option value="🌧️ 雨">🌧️ 雨</option>
+            <option value="❄️ 雪">❄️ 雪</option>
+            <option value="🌬️ 風強">🌬️ 風強</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="pastStartField" class="block text-xs font-extrabold text-slate-700 mb-1">開始時刻</label>
+          <input type="time" id="pastStartField" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label for="pastEndField" class="block text-xs font-extrabold text-slate-700 mb-1">終了時刻</label>
+          <input type="time" id="pastEndField" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+      </div>
+
+      <div>
+        <label for="pastLocField" class="block text-xs font-extrabold text-slate-700 mb-1">探鳥地名 <span class="text-rose-600">*</span></label>
+        <input type="text" id="pastLocField" placeholder="例: 大洗海岸、涸沼" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        <div id="pastLocHistoryChips" class="flex flex-wrap gap-1.5 mt-2"></div>
+      </div>
+
+      <div>
+        <label for="pastSummaryField" class="block text-xs font-extrabold text-slate-700 mb-1">📔 総括・感想メモ（任意）</label>
+        <textarea id="pastSummaryField" rows="2" placeholder="その日の感想やメモ..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" data-close-modal="pastModal" class="py-3 rounded-xl bg-slate-100 text-slate-700 font-extrabold text-sm">
+          キャンセル
+        </button>
+        <button type="button" id="btnConfirmPast" class="py-3 rounded-xl bg-[#214e39] hover:bg-[#163828] text-white font-extrabold text-sm shadow">
+          記録ブロックを作成
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 鳥の記録・編集モーダル -->
+  <div id="birdModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="birdModalHeading" class="text-base font-extrabold text-slate-900">🐦 鳥を記録</h3>
+        <button type="button" data-close-modal="birdModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">
+          ✕
+        </button>
+      </div>
+
+      <!-- 鳥名＋予測変換チップ -->
+      <div>
+        <label for="birdNameField" class="block text-xs font-extrabold text-slate-700 mb-1">
+          鳥名（ひらがな・カタカナ・漢字で予測表示） <span class="text-rose-600">*</span>
+        </label>
+        <input
+          type="text"
+          id="birdNameField"
+          placeholder="例: ジョウビタキ、かも、さぎ、カワセミ"
+          autocomplete="off"
+          class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 focus:border-[#214e39] text-base font-extrabold text-slate-900 focus:outline-none"
+        />
+        <div id="birdPredictChips" class="flex flex-wrap gap-1.5 mt-2 max-h-28 overflow-y-auto"></div>
+      </div>
+
+      <!-- 観察時刻 & 羽数（数値） -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="birdTimeField" class="block text-xs font-extrabold text-slate-700 mb-1">観察時刻</label>
+          <input type="time" id="birdTimeField" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-100 text-sm font-extrabold text-slate-900" />
+        </div>
+        <div>
+          <label id="birdCountLabel" for="birdCountField" class="block text-xs font-extrabold text-slate-700 mb-1">羽数（数値）</label>
+          <div id="numericCounterBox" class="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white transition">
+            <button type="button" id="btnCountMinus" class="px-3.5 py-2.5 font-extrabold text-base hover:bg-slate-100 text-slate-800">−</button>
+            <input
+              type="text"
+              inputmode="numeric"
+              id="birdCountField"
+              value="1"
+              class="w-full text-center py-2 text-sm font-extrabold text-slate-900 bg-transparent focus:outline-none"
+            />
+            <button type="button" id="btnCountPlus" class="px-3.5 py-2.5 font-extrabold text-base hover:bg-slate-100 text-slate-800">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 群れサイズ区分（2×2グリッド） -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-extrabold text-slate-700">群れサイズ区分（ワンタップ選択）</span>
+          <button type="button" id="btnClearFlock" class="text-xs font-bold text-slate-500 underline hover:text-slate-800">解除</button>
+        </div>
+        <div id="flockGrid" class="grid grid-cols-2 gap-2"></div>
+        <p id="flockStatusText" class="text-xs font-extrabold text-[#163828] mt-1.5"></p>
+      </div>
+
+      <!-- 観察状況・特徴トグル -->
+      <div>
+        <span class="block text-xs font-extrabold text-slate-700 mb-1.5">観察状況・特徴</span>
+        <div id="featureToggleGrid" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- メモ欄 -->
+      <div>
+        <label for="birdMemoField" class="block text-xs font-extrabold text-slate-700 mb-1">メモ（任意）</label>
+        <input
+          type="text"
+          id="birdMemoField"
+          placeholder="例: 葦原で採餌、オス成鳥、群れで移動"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#214e39]"
+        />
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" id="btnDeleteBird" class="hidden px-4 py-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold text-sm">
+          削除
+        </button>
+        <button type="button" id="btnSaveBird" class="flex-1 py-3 rounded-xl bg-[#214e39] hover:bg-[#163828] text-white font-extrabold text-sm shadow">
+          保存する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. フィールドメモ追加・編集モーダル -->
+  <div id="memoModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="memoModalHeading" class="text-base font-extrabold text-slate-900">📝 フィールドメモ</h3>
+        <button type="button" data-close-modal="memoModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">
+          ✕
+        </button>
+      </div>
+
+      <div>
+        <label for="memoTimeField" class="block text-xs font-extrabold text-slate-700 mb-1">時刻</label>
+        <input type="time" id="memoTimeField" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+      </div>
+
+      <div>
+        <label for="memoBodyField" class="block text-xs font-extrabold text-slate-700 mb-1">メモ内容</label>
+        <textarea
+          id="memoBodyField"
+          rows="4"
+          placeholder="移動したポイント、風向きや潮位、猛禽の通過、気づいたことなど..."
+          class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50/60 text-sm text-slate-900 focus:outline-none"
+        ></textarea>
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" id="btnDeleteMemo" class="hidden px-4 py-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold text-sm">
+          削除
+        </button>
+        <button type="button" id="btnSaveMemo" class="flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm shadow">
+          メモを保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 観察種リスト・通算集計モーダル -->
+  <div id="speciesModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+          <span>📊</span>
+          <span>観察種リスト・通算集計</span>
+        </h3>
+        <button type="button" data-close-modal="speciesModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">
+          ✕
+        </button>
+      </div>
+
+      <!-- 上部2枚カード：累計観察種 & 総記録回数 -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="rounded-2xl bg-[#eef5f0] border border-[#b7d3c2] p-3.5 text-center">
+          <div class="text-[11px] font-bold text-slate-600">累計観察種</div>
+          <div class="mt-1">
+            <span id="statUniqueSpecies" class="text-2xl font-extrabold text-slate-900">0</span>
+            <span class="text-xs font-bold text-slate-700 ml-0.5">種</span>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-center">
+          <div class="text-[11px] font-bold text-slate-600">総記録回数</div>
+          <div class="mt-1">
+            <span id="statTotalRecords" class="text-2xl font-extrabold text-slate-900">0</span>
+            <span class="text-xs font-bold text-slate-700 ml-0.5">件</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 観察回数ランキング（観察回数のみ表示） -->
+      <div id="speciesRankingList" class="rounded-2xl border border-slate-200 divide-y divide-slate-100 max-h-[48vh] overflow-y-auto bg-white"></div>
+
+      <!-- 下部ボタン：JSON保存 & 閉じる -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" id="btnSpeciesExportJson" class="py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-extrabold text-sm flex items-center justify-center gap-1.5">
+          <span>💾 JSON保存</span>
+        </button>
+        <button type="button" data-close-modal="speciesModal" class="py-3 rounded-xl bg-[#214e39] hover:bg-[#163828] text-white font-extrabold text-sm">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 横断検索モーダル -->
+  <div id="searchModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">🔍 横断検索（鳥名・探鳥地・メモ）</h3>
+        <button type="button" data-close-modal="searchModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">
+          ✕
+        </button>
+      </div>
+
+      <input
+        type="text"
+        id="crossSearchInput"
+        placeholder="例: ジョウビタキ、大洗海岸、小群、水路..."
+        class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 focus:border-[#214e39] text-sm font-bold text-slate-900 focus:outline-none"
+      />
+
+      <div id="crossSearchResults" class="space-y-2.5 max-h-[55vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- 7. データ管理モーダル -->
+  <div id="manageModal" class="modal-backdrop hidden">
+    <div class="modal-sheet p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">💾 データ管理・バックアップ</h3>
+        <button type="button" data-close-modal="manageModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-[#eef5f0] border border-[#b7d3c2] space-y-1">
+        <div id="manageUsageLabel" class="text-sm font-extrabold text-[#163828]">現在の使用容量: 計測中...</div>
+        <div id="manageBackendLabel" class="text-xs text-slate-600"></div>
+      </div>
+
+      <div class="space-y-2">
+        <button type="button" id="btnBackupExport" class="w-full py-3 rounded-xl bg-[#214e39] hover:bg-[#163828] text-white font-extrabold text-sm shadow">
+          ⬇️ JSONバックアップを保存
+        </button>
+        <label class="block w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-sm text-center cursor-pointer border border-slate-300">
+          ⬆️ JSONバックアップを読み込んで復元
+          <input type="file" id="backupFileInput" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+
+      <div id="restoreBox" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 space-y-2.5">
+        <div id="restoreInfoText" class="text-xs font-extrabold text-amber-900"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btnRestoreMerge" class="py-2.5 rounded-xl bg-[#214e39] text-white text-xs font-extrabold">
+            統合復元（既存を残す）
+          </button>
+          <button type="button" id="btnRestoreOverwrite" class="py-2.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold">
+            上書き復元（置き換え）
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. 写真全画面ライトボックス -->
+  <div id="lightboxOverlay" class="hidden fixed inset-0 z-[100] bg-black/92 flex flex-col items-center justify-center p-4 gap-4">
+    <img id="lightboxImg" src="" alt="拡大プレビュー" class="max-w-full max-h-[75vh] object-contain rounded-xl shadow-2xl" />
+    <div class="flex items-center gap-3">
+      <button type="button" id="btnLightboxDelete" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">
+        🗑️ この写真を削除
+      </button>
+      <button type="button" id="btnLightboxClose" class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-extrabold">
+        閉じる
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // ==================== 定数・マスターデータ ====================
+      var DB_NAME = "BirdStackerDB";
+      var DB_VERSION = 1;
+      var STORE_NAME = "app_data";
+
+      var LEGACY_LS_SESSIONS = "birdstacker_v3_sessions";
+      var LEGACY_LS_LOCATIONS = "birdstacker_v3_locations";
+      var LEGACY_LS_BIRDS = "birdstacker_v3_custom_birds";
+
+      var FLOCK_LEVELS = [
+        { key: "群れ", label: "群れ", desc: "〜20羽程度" },
+        { key: "小群", label: "小群", desc: "〜50羽程度" },
+        { key: "中群", label: "中群", desc: "〜100羽程度" },
+        { key: "大群", label: "大群", desc: "100羽以上" }
+      ];
+
+      var FEATURE_OPTIONS = [
+        { key: "voice", label: "🎵 囀り・鳴き声" },
+        { key: "flight", label: "🕊️ 飛翔" },
+        { key: "juvenile", label: "🐣 幼鳥・若鳥" },
+        { key: "photo", label: "📷 写真有" },
+        { key: "observed", label: "🔭 じっくり観察" }
+      ];
+
+      var COMMON_BIRDS = [
+        { name: "ヒヨドリ", kana: "ひよどり" },
+        { name: "スズメ", kana: "すずめ" },
+        { name: "キジバト", kana: "きじばと" },
+        { name: "ハシブトガラス", kana: "はしぶとがらす" },
+        { name: "ハシボソガラス", kana: "はしぼそがらす" },
+        { name: "ムクドリ", kana: "むくどり" },
+        { name: "シジュウカラ", kana: "しじゅうから" },
+        { name: "メジロ", kana: "めじろ" },
+        { name: "エナガ", kana: "えなが" },
+        { name: "コゲラ", kana: "こげら" },
+        { name: "ジョウビタキ", kana: "じょうびたき" },
+        { name: "ルリビタキ", kana: "るりびたき" },
+        { name: "ツグミ", kana: "つぐみ" },
+        { name: "シロハラ", kana: "しろはら" },
+        { name: "アオジ", kana: "あおじ" },
+        { name: "ホオジロ", kana: "ほおじろ" },
+        { name: "カシラダカ", kana: "かしらだか" },
+        { name: "カワラヒワ", kana: "かわらひわ" },
+        { name: "モズ", kana: "もず" },
+        { name: "ハクセキレイ", kana: "はくせきれい" },
+        { name: "セグロセキレイ", kana: "せぐろせきれい" },
+        { name: "キセキレイ", kana: "きせきれい" },
+        { name: "ウグイス", kana: "うぐいす" },
+        { name: "カワセミ", kana: "かわせみ" },
+        { name: "カルガモ", kana: "かるがも" },
+        { name: "マガモ", kana: "まがも" },
+        { name: "コガモ", kana: "こがも" },
+        { name: "ヒドリガモ", kana: "ひどりがも" },
+        { name: "オナガガモ", kana: "おなががも" },
+        { name: "ハシビロガモ", kana: "はしびろがも" },
+        { name: "キンクロハジロ", kana: "きんくろはじろ" },
+        { name: "ホシハジロ", kana: "ほしはじろ" },
+        { name: "オオバン", kana: "おおばん" },
+        { name: "カイツブリ", kana: "かいつぶり" },
+        { name: "カンムリカイツブリ", kana: "かんむりかいつぶり" },
+        { name: "カワウ", kana: "かわう" },
+        { name: "ウ SP", kana: "う" },
+        { name: "アオサギ", kana: "あおさぎ" },
+        { name: "ダイサギ", kana: "だいさぎ" },
+        { name: "チュウサギ", kana: "ちゅうさぎ" },
+        { name: "コサギ", kana: "こさぎ" },
+        { name: "トビ", kana: "とび" },
+        { name: "ミサゴ", kana: "みさご" },
+        { name: "ノスリ", kana: "のすり" },
+        { name: "オオタカ", kana: "おおたか" },
+        { name: "チョウゲンボウ", kana: "ちょうげんぼう" },
+        { name: "イソシギ", kana: "いそしぎ" },
+        { name: "コチドリ", kana: "こちどり" },
+        { name: "シギ SP", kana: "しぎ" },
+        { name: "ユリカモメ", kana: "ゆりかもめ" },
+        { name: "ウミネコ", kana: "うみねこ" }
+      ];
+
+      var KANJI_TO_BIRDS = {
+        "鴨": ["カルガモ", "マガモ", "コガモ", "ヒドリガモ", "オナガガモ", "ハシビロガモ", "キンクロハジロ", "ホシハジロ"],
+        "鷺": ["アオサギ", "ダイサギ", "チュウサギ", "コサギ"],
+        "鷹": ["オオタカ", "ノスリ", "トビ", "ミサゴ"],
+        "雀": ["スズメ"],
+        "鴉": ["ハシブトガラス", "ハシボソガラス"],
+        "烏": ["ハシブトガラス", "ハシボソガラス", "カワウ", "ウ SP"],
+        "鳩": ["キジバト"],
+        "鴎": ["ユリカモメ", "ウミネコ"],
+        "鴫": ["イソシギ", "シギ SP"],
+        "千鳥": ["コチドリ"],
+        "翡翠": ["カワセミ"]
+      };
+
+      // ==================== IndexedDB + フォールバックストレージ ====================
+      var Storage = (function () {
+        var db = null;
+        var mode = "memory"; // "indexeddb" | "localstorage" | "memory"
+        var mem = {};
+
+        function openIndexedDB() {
+          return new Promise(function (resolve) {
+            if (!window.indexedDB) {
+              resolve(null);
+              return;
+            }
+            var settled = false;
+            var timer = setTimeout(function () {
+              if (!settled) {
+                settled = true;
+                resolve(null);
+              }
+            }, 1500);
+
+            try {
+              var req = window.indexedDB.open(DB_NAME, DB_VERSION);
+              req.onupgradeneeded = function (e) {
+                var database = e.target.result;
+                if (!database.objectStoreNames.contains(STORE_NAME)) {
+                  database.createObjectStore(STORE_NAME);
+                }
+              };
+              req.onsuccess = function (e) {
+                if (!settled) {
+                  settled = true;
+                  clearTimeout(timer);
+                  resolve(e.target.result);
+                }
+              };
+              req.onerror = function () {
+                if (!settled) {
+                  settled = true;
+                  clearTimeout(timer);
+                  resolve(null);
+                }
+              };
+              req.onblocked = function () {
+                if (!settled) {
+                  settled = true;
+                  clearTimeout(timer);
+                  resolve(null);
+                }
+              };
+            } catch (err) {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                resolve(null);
+              }
+            }
+          });
+        }
+
+        function hasLocalStorage() {
+          try {
+            var k = "__bs_test__";
+            window.localStorage.setItem(k, "1");
+            window.localStorage.removeItem(k);
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+
+        return {
+          init: function () {
+            return openIndexedDB().then(function (database) {
+              if (database) {
+                db = database;
+                mode = "indexeddb";
+              } else if (hasLocalStorage()) {
+                mode = "localstorage";
+              } else {
+                mode = "memory";
+              }
+              return mode;
+            });
+          },
+          getMode: function () {
+            return mode;
+          },
+          get: function (key) {
+            return new Promise(function (resolve) {
+              if (mode === "indexeddb" && db) {
+                try {
+                  var tx = db.transaction(STORE_NAME, "readonly");
+                  var store = tx.objectStore(STORE_NAME);
+                  var req = store.get(key);
+                  req.onsuccess = function () {
+                    resolve(req.result !== undefined ? req.result : null);
+                  };
+                  req.onerror = function () {
+                    resolve(mem[key] !== undefined ? mem[key] : null);
+                  };
+                } catch (e) {
+                  resolve(mem[key] !== undefined ? mem[key] : null);
+                }
+                return;
+              }
+              if (mode === "localstorage") {
+                try {
+                  var raw = window.localStorage.getItem("bs_fb_" + key);
+                  resolve(raw ? JSON.parse(raw) : null);
+                } catch (e) {
+                  resolve(null);
+                }
+                return;
+              }
+              resolve(mem[key] !== undefined ? mem[key] : null);
+            });
+          },
+          set: function (key, val) {
+            mem[key] = val;
+            return new Promise(function (resolve) {
+              if (mode === "indexeddb" && db) {
+                try {
+                  var tx = db.transaction(STORE_NAME, "readwrite");
+                  var store = tx.objectStore(STORE_NAME);
+                  store.put(val, key);
+                  tx.oncomplete = function () { resolve(true); };
+                  tx.onerror = function () { resolve(false); };
+                } catch (e) {
+                  resolve(false);
+                }
+                return;
+              }
+              if (mode === "localstorage") {
+                try {
+                  window.localStorage.setItem("bs_fb_" + key, JSON.stringify(val));
+                  resolve(true);
+                } catch (e) {
+                  resolve(false);
+                }
+                return;
+              }
+              resolve(true);
+            });
+          }
+        };
+      })();
+
+      // ==================== アプリ状態 ====================
+      var state = {
+        sessions: [],
+        activeSession: null,
+        locations: ["家の近く", "桜つづみ", "竜神ダム", "大洗海岸", "涸沼", "霞ヶ浦湖畔"],
+        customBirds: [],
+        expandedMap: {},
+        photoTargetSessionId: null,
+        birdEditCtx: null, // { mode, sessionId, entryId, flockSize, features }
+        memoEditCtx: null, // { mode, sessionId, entryId }
+        lightboxCtx: null, // { sessionId, index }
+        pendingRestoreData: null
+      };
+
+      // ==================== ユーティリティ ====================
+      function el(id) {
+        return document.getElementById(id);
+      }
+
+      function uid(prefix) {
+        return (prefix || "id") + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      }
+
+      function nowHHMM() {
+        var d = new Date();
+        return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      }
+
+      function todayYYYYMMDD() {
+        var d = new Date();
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+
+      function formatJpDate(dateStr) {
+        if (!dateStr) return "";
+        var parts = dateStr.split("-");
+        if (parts.length !== 3) return dateStr;
+        var y = parseInt(parts[0], 10);
+        var m = parseInt(parts[1], 10);
+        var d = parseInt(parts[2], 10);
+        var dt = new Date(y, m - 1, d);
+        var wdays = ["日", "月", "火", "水", "木", "金", "土"];
+        var w = isNaN(dt.getDay()) ? "" : "(" + wdays[dt.getDay()] + ")";
+        return parts[0] + "/" + parts[1] + "/" + parts[2] + w;
+      }
+
+      function toKatakana(s) {
+        return String(s || "").replace(/[\u3041-\u3096]/g, function (c) {
+          return String.fromCharCode(c.charCodeAt(0) + 0x60);
+        });
+      }
+
+      function toHiragana(s) {
+        return String(s || "").replace(/[\u30a1-\u30f6]/g, function (c) {
+          return String.fromCharCode(c.charCodeAt(0) - 0x60);
+        });
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        var box = el("toastNotice");
+        if (!box) return;
+        box.textContent = msg;
+        box.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          box.classList.remove("show");
+        }, 2300);
+      }
+
+      function getFlockMeta(flockSize) {
+        if (!flockSize) return null;
+        return FLOCK_LEVELS.find(function (f) {
+          return f.key === flockSize || f.label === flockSize;
+        }) || null;
+      }
+
+      function normalizeEntry(raw) {
+        if (!raw || typeof raw !== "object") return null;
+        if (raw.type === "memo") {
+          return {
+            id: raw.id || uid("memo"),
+            type: "memo",
+            time: raw.time || "08:00",
+            text: String(raw.text || "")
+          };
+        }
+
+        var features = {};
+        if (raw.features && typeof raw.features === "object") {
+          features = Object.assign({}, raw.features);
+        } else if (raw.statuses && typeof raw.statuses === "object") {
+          features = Object.assign({}, raw.statuses);
+        } else if (raw.tags && typeof raw.tags === "object") {
+          if (raw.tags.voice) features.voice = true;
+          if (raw.tags.flight) features.flight = true;
+          if (raw.tags.juvenile) features.juvenile = true;
+          if (raw.tags.photo) features.photo = true;
+          if (raw.tags.sight) features.observed = true;
+        }
+
+        // 群れサイズ区分が指定されている場合は count を null に統一（数値羽数を記録しない）
+        var flockSize = raw.flockSize || null;
+        if (!flockSize && raw.flockKey) {
+          var legacyMap = { flock_20: "群れ", flock_50: "小群", flock_100: "中群", flock_100plus: "大群" };
+          flockSize = legacyMap[raw.flockKey] || null;
+        }
+
+        var count = null;
+        if (!flockSize) {
+          var parsedCount = parseInt(raw.count, 10);
+          count = (!isNaN(parsedCount) && parsedCount >= 1) ? parsedCount : 1;
+        }
+
+        return {
+          id: raw.id || uid("bird"),
+          type: "bird",
+          time: raw.time || "08:00",
+          name: String(raw.name || raw.birdName || "不明種"),
+          count: count,
+          flockSize: flockSize,
+          features: features,
+          memo: String(raw.memo || raw.note || "")
+        };
+      }
+
+      function normalizeSession(raw) {
+        var rawEntries = Array.isArray(raw.entries)
+          ? raw.entries
+          : (Array.isArray(raw.sightings) ? raw.sightings : []);
+
+        var entries = [];
+        rawEntries.forEach(function (item) {
+          var norm = normalizeEntry(item);
+          if (norm) entries.push(norm);
+        });
+
+        var photos = Array.isArray(raw.photos)
+          ? raw.photos.filter(function (p) { return typeof p === "string" && p.indexOf("data:image") === 0; })
+          : [];
+
+        return {
+          id: raw.id || uid("sess"),
+          date: raw.date || todayYYYYMMDD(),
+          startTime: raw.startTime || "08:00",
+          endTime: raw.endTime || "",
+          weather: raw.weather || "☀️ 晴れ",
+          location: String(raw.location || "未設定の探鳥地"),
+          summaryMemo: String(raw.summaryMemo || raw.overallMemo || ""),
+          entries: entries,
+          photos: photos
+        };
+      }
+
+      function sortSessionsDesc() {
+        state.sessions.sort(function (a, b) {
+          if (a.date !== b.date) return b.date.localeCompare(a.date);
+          return (b.startTime || "").localeCompare(a.startTime || "");
+        });
+      }
+
+      function sortEntriesAsc(session) {
+        if (!session || !Array.isArray(session.entries)) return;
+        session.entries.sort(function (a, b) {
+          return (a.time || "").localeCompare(b.time || "");
+        });
+      }
+
+      function persistAll() {
+        sortSessionsDesc();
+        return Promise.all([
+          Storage.set("sessions", state.sessions),
+          Storage.set("activeSession", state.activeSession),
+          Storage.set("locations", state.locations),
+          Storage.set("customBirds", state.customBirds)
+        ]);
+      }
+
+      function recordLocation(loc) {
+        var t = String(loc || "").trim();
+        if (!t) return;
+        state.locations = [t].concat(state.locations.filter(function (x) { return x !== t; })).slice(0, 20);
+      }
+
+      function recordCustomBird(name) {
+        var t = String(name || "").trim();
+        if (!t) return;
+        var inMaster = COMMON_BIRDS.some(function (b) { return b.name === t; });
+        if (!inMaster && state.customBirds.indexOf(t) === -1) {
+          state.customBirds.unshift(t);
+        }
+      }
+
+      function createDefaultSampleSessions() {
+        return [
+          {
+            id: "demo_sess_1",
+            date: "2026-12-10",
+            startTime: "08:13",
+            endTime: "08:52",
+            weather: "☀️ 晴れ",
+            location: "家の近く",
+            summaryMemo: "朝の冷え込みが心地よく、水路沿いや生垣で小鳥の混群を観察できた。",
+            entries: [
+              { id: "e1", type: "bird", time: "08:13", name: "ウ SP", count: 1, flockSize: null, features: {}, memo: "" },
+              { id: "e2", type: "bird", time: "08:13", name: "キジバト", count: 1, flockSize: null, features: {}, memo: "" },
+              { id: "e3", type: "bird", time: "08:13", name: "ヒヨドリ", count: 1, flockSize: null, features: {}, memo: "" },
+              { id: "e4", type: "bird", time: "08:20", name: "ムクドリ", count: null, flockSize: "小群", features: { flight: true }, memo: "電線から一斉に飛翔" },
+              { id: "e5", type: "bird", time: "08:21", name: "ホオジロ", count: 1, flockSize: null, features: { voice: true }, memo: "" },
+              { id: "e6", type: "bird", time: "08:22", name: "モズ", count: 1, flockSize: null, features: { observed: true }, memo: "" }
+            ],
+            photos: []
+          },
+          {
+            id: "demo_sess_2",
+            date: "2026-12-04",
+            startTime: "07:01",
+            endTime: "08:43",
+            weather: "☀️ 晴れ",
+            location: "桜つづみ",
+            summaryMemo: "川沿いの葦原でアオジとカルガモを確認。上空にミサゴも出現。",
+            entries: [
+              { id: "e21", type: "bird", time: "07:01", name: "ヒヨドリ", count: 1, flockSize: null, features: {}, memo: "" },
+              { id: "e22", type: "bird", time: "07:04", name: "アオジ", count: 1, flockSize: null, features: { photo: true }, memo: "藪の中から出てきた" },
+              { id: "e23", type: "bird", time: "07:04", name: "ミサゴ", count: 1, flockSize: null, features: { flight: true }, memo: "川の上空を旋回" },
+              { id: "e24", type: "bird", time: "07:07", name: "カルガモ", count: 8, flockSize: null, features: { observed: true }, memo: "" }
+            ],
+            photos: []
+          }
+        ];
+      }
+
+      function initData() {
+        return Promise.all([
+          Storage.get("sessions"),
+          Storage.get("activeSession"),
+          Storage.get("locations"),
+          Storage.get("customBirds")
+        ]).then(function (res) {
+          var savedSessions = res[0];
+          var savedActive = res[1];
+          var savedLocs = res[2];
+          var savedBirds = res[3];
+
+          if (Array.isArray(savedSessions)) {
+            state.sessions = savedSessions.map(normalizeSession);
+            state.activeSession = savedActive ? normalizeSession(savedActive) : null;
+            if (Array.isArray(savedLocs) && savedLocs.length > 0) state.locations = savedLocs;
+            if (Array.isArray(savedBirds)) state.customBirds = savedBirds;
+            sortSessionsDesc();
+            // デフォルトは最新1件を展開、2件目以降は折りたたみ
+            state.expandedMap = {};
+            if (state.sessions.length > 0) {
+              state.expandedMap[state.sessions[0].id] = true;
+            }
+            return;
+          }
+
+          // 既存 localStorage からの自動移行チェック
+          var migrated = false;
+          try {
+            var legSess = window.localStorage.getItem(LEGACY_LS_SESSIONS);
+            var legLocs = window.localStorage.getItem(LEGACY_LS_LOCATIONS);
+            var legBirds = window.localStorage.getItem(LEGACY_LS_BIRDS);
+            if (legSess || legLocs || legBirds) {
+              var parsedS = legSess ? JSON.parse(legSess) : [];
+              state.sessions = Array.isArray(parsedS) ? parsedS.map(normalizeSession) : [];
+              if (legLocs) {
+                var parsedL = JSON.parse(legLocs);
+                if (Array.isArray(parsedL) && parsedL.length > 0) state.locations = parsedL;
+              }
+              if (legBirds) {
+                var parsedB = JSON.parse(legBirds);
+                if (Array.isArray(parsedB)) state.customBirds = parsedB;
+              }
+              migrated = true;
+            }
+          } catch (e) {
+            migrated = false;
+          }
+
+          if (!migrated) {
+            state.sessions = createDefaultSampleSessions();
+          }
+
+          sortSessionsDesc();
+          state.expandedMap = {};
+          if (state.sessions.length > 0) {
+            state.expandedMap[state.sessions[0].id] = true;
+          }
+
+          return persistAll().then(function () {
+            if (migrated) {
+              showToast("📦 既存データをIndexedDBへ自動移行しました");
+            }
+          });
+        });
+      }
+
+      // ==================== 画像圧縮（Canvas 長辺900px / JPEG 0.75） ====================
+      function compressPhotoFile(file) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            var img = new Image();
+            img.onload = function () {
+              var maxDim = 900;
+              var w = img.width;
+              var h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w >= h) {
+                  h = Math.round((h * maxDim) / w);
+                  w = maxDim;
+                } else {
+                  w = Math.round((w * maxDim) / h);
+                  h = maxDim;
+                }
+              }
+              var canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              var ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              try {
+                resolve(canvas.toDataURL("image/jpeg", 0.75));
+              } catch (err) {
+                reject(err);
+              }
+            };
+            img.onerror = reject;
+            img.src = ev.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function triggerPhotoUpload(sessionId) {
+        state.photoTargetSessionId = sessionId;
+        var input = el("hiddenPhotoInput");
+        if (input) {
+          input.value = "";
+          input.click();
+        }
+      }
+
+      // ==================== 予測変換（ひらがな・カタカナ・漢字・履歴） ====================
+      function getBirdPredictions(keyword) {
+        var q = String(keyword || "").trim();
+        var freq = {};
+
+        function scan(sess) {
+          if (!sess || !Array.isArray(sess.entries)) return;
+          sess.entries.forEach(function (e) {
+            if (e.type === "bird" && e.name) {
+              freq[e.name] = (freq[e.name] || 0) + 1;
+            }
+          });
+        }
+        state.sessions.forEach(scan);
+        if (state.activeSession) scan(state.activeSession);
+        state.customBirds.forEach(function (b) { freq[b] = (freq[b] || 0) + 1; });
+
+        var dict = {};
+        COMMON_BIRDS.forEach(function (b) {
+          dict[b.name] = {
+            name: b.name,
+            kata: b.kana,
+            hira: toHiragana(b.kana),
+            freq: freq[b.name] || 0
+          };
+        });
+        Object.keys(freq).forEach(function (name) {
+          if (!dict[name]) {
+            var k = toKatakana(name);
+            dict[name] = { name: name, kata: k, hira: toHiragana(k), freq: freq[name] };
+          }
+        });
+
+        if (!q) {
+          var historyBirds = Object.keys(dict)
+            .map(function (k) { return dict[k]; })
+            .filter(function (x) { return x.freq > 0; })
+            .sort(function (a, b) { return b.freq - a.freq; });
+          if (historyBirds.length > 0) return historyBirds.slice(0, 8);
+          return COMMON_BIRDS.slice(0, 8).map(function (b) { return { name: b.name, freq: 0 }; });
+        }
+
+        var qKata = toKatakana(q);
+        var qHira = toHiragana(q);
+        var kanjiHits = {};
+        Object.keys(KANJI_TO_BIRDS).forEach(function (k) {
+          if (q.indexOf(k) !== -1) {
+            KANJI_TO_BIRDS[k].forEach(function (target) { kanjiHits[target] = true; });
+          }
+        });
+
+        var list = [];
+        Object.keys(dict).forEach(function (name) {
+          var item = dict[name];
+          var hit = item.name.indexOf(q) !== -1 ||
+            toKatakana(item.name).indexOf(qKata) !== -1 ||
+            (item.kata && item.kata.indexOf(qKata) !== -1) ||
+            (item.hira && item.hira.indexOf(qHira) !== -1) ||
+            Boolean(kanjiHits[name]);
+
+          if (hit) {
+            list.push({
+              name: item.name,
+              freq: item.freq,
+              starts: item.name.indexOf(q) === 0 || (item.hira && item.hira.indexOf(qHira) === 0)
+            });
+          }
+        });
+
+        list.sort(function (a, b) {
+          if (a.starts !== b.starts) return a.starts ? -1 : 1;
+          if (b.freq !== a.freq) return b.freq - a.freq;
+          return a.name.localeCompare(b.name, "ja");
+        });
+
+        return list.slice(0, 12);
+      }
+
+      function renderBirdPredictChips() {
+        var inp = el("birdNameField");
+        var box = el("birdPredictChips");
+        if (!inp || !box) return;
+
+        var items = getBirdPredictions(inp.value);
+        box.innerHTML = "";
+        items.forEach(function (item) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          var active = inp.value.trim() === item.name;
+          btn.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold border transition " +
+            (active
+              ? "bg-[#214e39] text-white border-[#214e39]"
+              : "bg-[#eef5f0] hover:bg-[#dcece2] text-[#163828] border-[#b7d3c2]");
+          btn.textContent = item.freq > 0 ? item.name + " ★" : item.name;
+          btn.addEventListener("click", function () {
+            inp.value = item.name;
+            renderBirdPredictChips();
+          });
+          box.appendChild(btn);
+        });
+      }
+
+      // ==================== 集計＆共有テキスト生成 ====================
+      function calcSessionStats(session) {
+        var speciesMap = {};
+        var uniqueSpeciesOrder = [];
+        var numericBirdsSum = 0;
+        var birdRecordsCount = 0;
+        var flockRecordsCount = 0;
+        var memoCount = 0;
+
+        (session.entries || []).forEach(function (e) {
+          if (e.type === "memo") {
+            memoCount++;
+            return;
+          }
+          birdRecordsCount++;
+          if (e.name && !speciesMap[e.name]) {
+            speciesMap[e.name] = true;
+            uniqueSpeciesOrder.push(e.name);
+          }
+          if (e.flockSize) {
+            flockRecordsCount++;
+          } else if (typeof e.count === "number" && e.count > 0) {
+            numericBirdsSum += e.count;
+          }
+        });
+
+        return {
+          speciesCount: uniqueSpeciesOrder.length,
+          uniqueSpeciesOrder: uniqueSpeciesOrder,
+          numericBirdsSum: numericBirdsSum,
+          birdRecordsCount: birdRecordsCount,
+          flockRecordsCount: flockRecordsCount,
+          memoCount: memoCount,
+          photoCount: (session.photos || []).length
+        };
+      }
+
+      function formatEntryBadgeLabel(entry) {
+        if (entry.flockSize) {
+          var meta = getFlockMeta(entry.flockSize);
+          return meta ? meta.label + "（" + meta.desc + "）" : entry.flockSize;
+        }
+        var n = (typeof entry.count === "number" && entry.count > 0) ? entry.count : 1;
+        return "×" + n;
+      }
+
+      function buildClipboardText(session) {
+        sortEntriesAsc(session);
+        var st = calcSessionStats(session);
+        var timeText = session.startTime
+          ? (session.endTime ? session.startTime + " 〜 " + session.endTime : session.startTime + " 〜")
+          : "";
+
+        var summaryBadgeText = st.numericBirdsSum > 0
+          ? "確認 " + st.speciesCount + "種 / 計 " + st.numericBirdsSum + "羽（" + st.birdRecordsCount + "件）"
+          : "確認 " + st.speciesCount + "種 / 記録 " + st.birdRecordsCount + "件";
+
+        var lines = [];
+        lines.push("【BirdStacker】" + session.location);
+        lines.push(formatJpDate(session.date) + (timeText ? "  " + timeText : "") + "  " + session.weather);
+        lines.push(summaryBadgeText);
+        lines.push("------------------------------");
+
+        (session.entries || []).forEach(function (e) {
+          if (e.type === "memo") {
+            lines.push((e.time || "--:--") + " [メモ] " + e.text);
+          } else {
+            var feats = FEATURE_OPTIONS.filter(function (f) {
+              return e.features && e.features[f.key];
+            }).map(function (f) { return f.label; });
+
+            var row = (e.time || "--:--") + " " + e.name + " " + formatEntryBadgeLabel(e);
+            if (feats.length > 0) row += " [" + feats.join("・") + "]";
+            if (e.memo) row += " — " + e.memo;
+            lines.push(row);
+          }
+        });
+
+        if (session.summaryMemo && session.summaryMemo.trim()) {
+          lines.push("------------------------------");
+          lines.push("【総括・感想メモ】");
+          lines.push(session.summaryMemo.trim());
+        }
+
+        return lines.join("\n");
+      }
+
+      function copyToClipboard(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("📋 記録をコピーしました");
+        } catch (e) {
+          showToast("⚠️ コピーに失敗しました");
+        }
+        document.body.removeChild(ta);
+      }
+
+      // ==================== 描画ロジック ====================
+      function renderPhotoThumbs(session, container) {
+        if (!container) return;
+        container.innerHTML = "";
+        (session.photos || []).forEach(function (src, idx) {
+          var box = document.createElement("div");
+          box.className = "relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0";
+
+          var img = document.createElement("img");
+          img.src = src;
+          img.alt = "現地写真";
+          img.className = "w-full h-full object-cover cursor-pointer";
+          img.addEventListener("click", function () {
+            openLightbox(session.id, idx);
+          });
+          box.appendChild(img);
+
+          var del = document.createElement("button");
+          del.type = "button";
+          del.textContent = "×";
+          del.className = "absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-xs font-bold flex items-center justify-center";
+          del.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            session.photos.splice(idx, 1);
+            persistAll().then(function () {
+              renderApp();
+              showToast("🗑️ 写真を削除しました");
+            });
+          });
+          box.appendChild(del);
+
+          container.appendChild(box);
+        });
+      }
+
+      function renderTimeline(session, container) {
+        if (!container) return;
+        container.innerHTML = "";
+        sortEntriesAsc(session);
+
+        if (!session.entries || session.entries.length === 0) {
+          var empty = document.createElement("div");
+          empty.className = "text-xs text-slate-400 py-2";
+          empty.textContent = "まだ観察記録がありません。";
+          container.appendChild(empty);
+          return;
+        }
+
+        session.entries.forEach(function (entry) {
+          var row = document.createElement("div");
+          row.className = "timeline-row py-1.5 cursor-pointer group " + (entry.type === "memo" ? "is-memo" : "");
+
+          var topLine = document.createElement("div");
+          topLine.className = "flex items-center justify-between gap-2";
+
+          var left = document.createElement("div");
+          left.className = "flex items-center gap-2 flex-wrap min-w-0";
+
+          var timePill = document.createElement("span");
+          timePill.className = "text-xs font-extrabold px-2 py-0.5 rounded-md tabular-nums " +
+            (entry.type === "memo" ? "bg-amber-100 text-amber-900" : "bg-[#e3efe8] text-[#163828]");
+          timePill.textContent = entry.time || "--:--";
+          left.appendChild(timePill);
+
+          if (entry.type === "memo") {
+            var memoTitle = document.createElement("span");
+            memoTitle.className = "text-xs font-extrabold text-amber-800";
+            memoTitle.textContent = "📝 フィールドメモ";
+            left.appendChild(memoTitle);
+          } else {
+            var birdName = document.createElement("span");
+            birdName.className = "text-sm font-extrabold text-slate-900";
+            birdName.textContent = entry.name;
+            left.appendChild(birdName);
+
+            var countBadge = document.createElement("span");
+            countBadge.className = "text-xs font-extrabold px-2 py-0.5 rounded-md " +
+              (entry.flockSize
+                ? "bg-[#214e39] text-white"
+                : "bg-slate-100 text-slate-700 border border-slate-200");
+            countBadge.textContent = formatEntryBadgeLabel(entry);
+            left.appendChild(countBadge);
+          }
+
+          topLine.appendChild(left);
+
+          var editBtn = document.createElement("span");
+          editBtn.className = "text-xs font-bold text-slate-400 group-hover:text-slate-700 shrink-0";
+          editBtn.textContent = "編集";
+          topLine.appendChild(editBtn);
+
+          row.appendChild(topLine);
+
+          if (entry.type === "memo") {
+            var bodyText = document.createElement("p");
+            bodyText.className = "text-xs sm:text-sm text-slate-700 mt-1 pl-1 whitespace-pre-wrap break-words";
+            bodyText.textContent = entry.text;
+            row.appendChild(bodyText);
+
+            row.addEventListener("click", function () {
+              openMemoModal("edit", session.id, entry.id);
+            });
+          } else {
+            var activeFeats = FEATURE_OPTIONS.filter(function (f) {
+              return entry.features && entry.features[f.key];
+            });
+
+            if (activeFeats.length > 0) {
+              var featWrap = document.createElement("div");
+              featWrap.className = "flex flex-wrap gap-1.5 mt-1.5";
+              activeFeats.forEach(function (f) {
+                var tag = document.createElement("span");
+                tag.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-[#e3efe8] text-[#163828]";
+                tag.textContent = f.label;
+                featWrap.appendChild(tag);
+              });
+              row.appendChild(featWrap);
+            }
+
+            if (entry.memo) {
+              var memoP = document.createElement("p");
+              memoP.className = "text-xs text-slate-600 mt-1 break-words";
+              memoP.textContent = entry.memo;
+              row.appendChild(memoP);
+            }
+
+            row.addEventListener("click", function () {
+              openBirdModal("edit", session.id, entry.id);
+            });
+          }
+
+          container.appendChild(row);
+        });
+      }
+
+      function renderActiveView() {
+        var standbySec = el("standbySection");
+        var activeSec = el("activeSection");
+        if (!standbySec || !activeSec) return;
+
+        if (!state.activeSession) {
+          standbySec.classList.remove("hidden");
+          activeSec.classList.add("hidden");
+          return;
+        }
+
+        standbySec.classList.add("hidden");
+        activeSec.classList.remove("hidden");
+
+        var sess = state.activeSession;
+        el("activeMetaLabel").textContent = formatJpDate(sess.date) + " / " + sess.weather;
+        el("activeLocationTitle").textContent = "📍 " + sess.location;
+        el("activeStartInput").value = sess.startTime || "";
+        el("activeEndInput").value = sess.endTime || "";
+        el("activeSummaryMemoInput").value = sess.summaryMemo || "";
+
+        var st = calcSessionStats(sess);
+        var badges = el("activeBadgesRow");
+        badges.innerHTML = "";
+
+        var b1 = document.createElement("span");
+        b1.className = "px-2.5 py-1 rounded-lg bg-[#214e39] text-white text-xs font-extrabold";
+        b1.textContent = "確認 " + st.speciesCount + "種";
+        badges.appendChild(b1);
+
+        var b2 = document.createElement("span");
+        b2.className = "px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 text-xs font-extrabold";
+        b2.textContent = st.numericBirdsSum > 0
+          ? "計 " + st.numericBirdsSum + "羽（" + st.birdRecordsCount + "件）"
+          : "記録 " + st.birdRecordsCount + "件";
+        badges.appendChild(b2);
+
+        if (st.photoCount > 0) {
+          var b3 = document.createElement("span");
+          b3.className = "px-2.5 py-1 rounded-lg bg-[#eef5f0] text-[#163828] border border-[#b7d3c2] text-xs font-extrabold";
+          b3.textContent = "📷 写真 " + st.photoCount;
+          badges.appendChild(b3);
+        }
+
+        var photosArea = el("activePhotosArea");
+        if (st.photoCount > 0) {
+          photosArea.classList.remove("hidden");
+          el("activePhotosCountLabel").textContent = "🪧 看板・現地情報写真（" + st.photoCount + "枚）";
+          renderPhotoThumbs(sess, el("activePhotosStrip"));
+        } else {
+          photosArea.classList.add("hidden");
+        }
+
+        renderTimeline(sess, el("activeTimelineContainer"));
+      }
+
+      function renderPastSessionsList() {
+        var listEl = el("pastSessionsList");
+        if (!listEl) return;
+        listEl.innerHTML = "";
+
+        el("pastSessionsCountBadge").textContent = state.sessions.length + "件";
+
+        if (state.sessions.length === 0) {
+          var empty = document.createElement("div");
+          empty.className = "bg-white rounded-2xl p-6 text-center text-xs sm:text-sm text-slate-500 border border-slate-200";
+          empty.textContent = "まだ探鳥記録がありません。「▶ 探鳥開始」または「📅 過去の探鳥記録を追加」から記録を始めましょう。";
+          listEl.appendChild(empty);
+          return;
+        }
+
+        state.sessions.forEach(function (session) {
+          var isExpanded = Boolean(state.expandedMap[session.id]);
+          var st = calcSessionStats(session);
+
+          var card = document.createElement("article");
+          card.className = "bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden";
+
+          // カード上部（共通ヘッダー）
+          var head = document.createElement("div");
+          head.className = "p-4 space-y-2.5";
+
+          // 1行目：日付・時刻・コピー・▶/▼開閉ボタン
+          var row1 = document.createElement("div");
+          row1.className = "flex items-center justify-between gap-2";
+
+          var leftInfo = document.createElement("div");
+          leftInfo.className = "flex items-center gap-2 flex-wrap";
+
+          var dateTag = document.createElement("span");
+          dateTag.className = "px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-800";
+          dateTag.textContent = formatJpDate(session.date);
+          leftInfo.appendChild(dateTag);
+
+          var timeTag = document.createElement("span");
+          timeTag.className = "text-xs font-extrabold text-slate-700 tabular-nums";
+          timeTag.textContent = session.startTime
+            ? (session.endTime ? session.startTime + " 〜 " + session.endTime : session.startTime + " 〜")
+            : "";
+          leftInfo.appendChild(timeTag);
+
+          row1.appendChild(leftInfo);
+
+          var rightBtns = document.createElement("div");
+          rightBtns.className = "flex items-center gap-1.5 shrink-0";
+
+          var copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 shadow-2xs";
+          copyBtn.textContent = "📋 コピー";
+          copyBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            copyToClipboard(buildClipboardText(session));
+          });
+          rightBtns.appendChild(copyBtn);
+
+          var foldBtn = document.createElement("button");
+          foldBtn.type = "button";
+          foldBtn.className = "w-8 h-8 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-700 flex items-center justify-center";
+          foldBtn.textContent = isExpanded ? "▼" : "▶";
+          foldBtn.setAttribute("aria-label", isExpanded ? "折りたたむ" : "詳細を開く");
+          foldBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            state.expandedMap[session.id] = !isExpanded;
+            renderPastSessionsList();
+          });
+          rightBtns.appendChild(foldBtn);
+
+          row1.appendChild(rightBtns);
+          head.appendChild(row1);
+
+          // 2行目：天気
+          var weatherLine = document.createElement("div");
+          weatherLine.className = "text-xs font-bold text-slate-600";
+          weatherLine.textContent = session.weather;
+          head.appendChild(weatherLine);
+
+          // 3行目：📍探鳥地名
+          var locTitle = document.createElement("h3");
+          locTitle.className = "text-lg font-extrabold text-slate-900 flex items-center gap-1.5";
+          locTitle.textContent = "📍 " + session.location;
+          head.appendChild(locTitle);
+
+          // 4行目：確認 X種 / 計 Y羽（Z件） / 📷 写真 N
+          var badgeRow = document.createElement("div");
+          badgeRow.className = "flex flex-wrap items-center gap-2 pt-0.5";
+
+          var spBadge = document.createElement("span");
+          spBadge.className = "px-3 py-1 rounded-lg bg-[#214e39] text-white text-xs font-extrabold";
+          spBadge.textContent = "確認 " + st.speciesCount + "種";
+          badgeRow.appendChild(spBadge);
+
+          var cntBadge = document.createElement("span");
+          cntBadge.className = "px-3 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 text-xs font-extrabold";
+          cntBadge.textContent = st.numericBirdsSum > 0
+            ? "計 " + st.numericBirdsSum + "羽（" + st.birdRecordsCount + "件）"
+            : "記録 " + st.birdRecordsCount + "件";
+          badgeRow.appendChild(cntBadge);
+
+          if (st.photoCount > 0) {
+            var phBadge = document.createElement("span");
+            phBadge.className = "px-3 py-1 rounded-lg bg-[#eef5f0] border border-[#b7d3c2] text-[#163828] text-xs font-extrabold";
+            phBadge.textContent = "📷 写真 " + st.photoCount;
+            badgeRow.appendChild(phBadge);
+          }
+
+          head.appendChild(badgeRow);
+
+          // 5行目：🪧 看板・現地情報写真（N枚） ＋ 写真追加
+          var photoBar = document.createElement("div");
+          photoBar.className = "pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2";
+
+          var phLabel = document.createElement("span");
+          phLabel.className = "text-xs font-bold text-slate-600";
+          phLabel.textContent = "🪧 看板・現地情報写真（" + st.photoCount + "枚）";
+          photoBar.appendChild(phLabel);
+
+          var addPhBtn = document.createElement("button");
+          addPhBtn.type = "button";
+          addPhBtn.className = "px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-xs font-extrabold text-slate-700";
+          addPhBtn.textContent = "＋ 写真追加";
+          addPhBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            triggerPhotoUpload(session.id);
+          });
+          photoBar.appendChild(addPhBtn);
+
+          head.appendChild(photoBar);
+
+          if (st.photoCount > 0) {
+            var thumbRow = document.createElement("div");
+            thumbRow.className = "flex gap-2 overflow-x-auto pt-1";
+            renderPhotoThumbs(session, thumbRow);
+            head.appendChild(thumbRow);
+          }
+
+          card.appendChild(head);
+
+          // ==================== 折りたたみ時 vs 展開時 ====================
+          if (!isExpanded) {
+            // 折りたたみ時：観察した鳥の種名チップ一覧 ＋ 「タップして詳細を表示 ▼」バー
+            var collapsedWrap = document.createElement("div");
+            collapsedWrap.className = "px-4 pb-3 pt-2.5 border-t border-slate-100 bg-slate-50/40 cursor-pointer";
+            collapsedWrap.addEventListener("click", function () {
+              state.expandedMap[session.id] = true;
+              renderPastSessionsList();
+            });
+
+            if (st.uniqueSpeciesOrder.length > 0) {
+              var chipsWrap = document.createElement("div");
+              chipsWrap.className = "flex flex-wrap gap-1.5 mb-2.5";
+              st.uniqueSpeciesOrder.forEach(function (spName) {
+                var chip = document.createElement("span");
+                chip.className = "px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-extrabold";
+                chip.textContent = spName;
+                chipsWrap.appendChild(chip);
+              });
+              collapsedWrap.appendChild(chipsWrap);
+            }
+
+            var expandFooter = document.createElement("div");
+            expandFooter.className = "text-right text-xs font-extrabold text-slate-500 pt-0.5";
+            expandFooter.textContent = "タップして詳細を表示 ▼";
+            collapsedWrap.appendChild(expandFooter);
+
+            card.appendChild(collapsedWrap);
+          } else {
+            // 展開時：時系列タイムライン ＋ 総括・感想メモ ＋ 鳥を追加・メモ追記・削除
+            var expandedWrap = document.createElement("div");
+            expandedWrap.className = "px-4 pb-4 pt-3 border-t border-slate-100 space-y-4 bg-white";
+
+            // 開始・終了時刻の微調整行
+            var timeRow = document.createElement("div");
+            timeRow.className = "flex flex-wrap items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs";
+
+            var sLbl = document.createElement("span");
+            sLbl.className = "font-bold text-slate-600";
+            sLbl.textContent = "開始:";
+            timeRow.appendChild(sLbl);
+
+            var sInp = document.createElement("input");
+            sInp.type = "time";
+            sInp.value = session.startTime || "";
+            sInp.className = "px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900";
+            sInp.addEventListener("change", function () {
+              session.startTime = sInp.value;
+              persistAll().then(renderPastSessionsList);
+            });
+            timeRow.appendChild(sInp);
+
+            var eLbl = document.createElement("span");
+            eLbl.className = "font-bold text-slate-600 ml-1";
+            eLbl.textContent = "終了:";
+            timeRow.appendChild(eLbl);
+
+            var eInp = document.createElement("input");
+            eInp.type = "time";
+            eInp.value = session.endTime || "";
+            eInp.className = "px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-slate-900";
+            eInp.addEventListener("change", function () {
+              session.endTime = eInp.value;
+              persistAll().then(renderPastSessionsList);
+            });
+            timeRow.appendChild(eInp);
+
+            expandedWrap.appendChild(timeRow);
+
+            // タイムライン本体
+            var tlBox = document.createElement("div");
+            tlBox.className = "timeline-list space-y-2";
+            renderTimeline(session, tlBox);
+            expandedWrap.appendChild(tlBox);
+
+            // 総括・感想メモ（編集可）
+            var sumBox = document.createElement("div");
+            sumBox.className = "p-3 rounded-xl bg-[#eef5f0] border border-[#b7d3c2]";
+
+            var sumTitle = document.createElement("div");
+            sumTitle.className = "text-xs font-extrabold text-[#163828] mb-1";
+            sumTitle.textContent = "📔 総括・感想メモ";
+            sumBox.appendChild(sumTitle);
+
+            var sumArea = document.createElement("textarea");
+            sumArea.rows = 2;
+            sumArea.value = session.summaryMemo || "";
+            sumArea.placeholder = "探鳥全体の感想や振り返り...";
+            sumArea.className = "w-full px-3 py-2 rounded-xl bg-white border border-[#9ec5b0] text-sm text-slate-900 focus:outline-none";
+            sumArea.addEventListener("input", function () {
+              session.summaryMemo = sumArea.value;
+              persistAll();
+            });
+            sumBox.appendChild(sumArea);
+            expandedWrap.appendChild(sumBox);
+
+            // 下部アクションボタン（＋ 鳥を追加 / ＋ メモ追記 / 削除）
+            var actionGrid = document.createElement("div");
+            actionGrid.className = "flex items-center gap-2";
+
+            var addBirdBtn = document.createElement("button");
+            addBirdBtn.type = "button";
+            addBirdBtn.className = "flex-1 py-2.5 px-3 rounded-xl bg-[#214e39] hover:bg-[#163828] text-white text-xs font-extrabold shadow-2xs";
+            addBirdBtn.textContent = "＋ 鳥を追加";
+            addBirdBtn.addEventListener("click", function () {
+              openBirdModal("add", session.id, null);
+            });
+            actionGrid.appendChild(addBirdBtn);
+
+            var addMemoBtn = document.createElement("button");
+            addMemoBtn.type = "button";
+            addMemoBtn.className = "flex-1 py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold";
+            addMemoBtn.textContent = "＋ メモ追記";
+            addMemoBtn.addEventListener("click", function () {
+              openMemoModal("add", session.id, null);
+            });
+            actionGrid.appendChild(addMemoBtn);
+
+            var delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold shrink-0";
+            delBtn.textContent = "削除";
+            delBtn.dataset.armed = "0";
+            delBtn.addEventListener("click", function () {
+              if (delBtn.dataset.armed !== "1") {
+                delBtn.dataset.armed = "1";
+                delBtn.textContent = "本当に削除？";
+                setTimeout(function () {
+                  if (delBtn) {
+                    delBtn.dataset.armed = "0";
+                    delBtn.textContent = "削除";
+                  }
+                }, 3000);
+                return;
+              }
+              state.sessions = state.sessions.filter(function (s) { return s.id !== session.id; });
+              persistAll().then(function () {
+                renderApp();
+                showToast("🗑️ 探鳥記録を削除しました");
+              });
+            });
+            actionGrid.appendChild(delBtn);
+
+            expandedWrap.appendChild(actionGrid);
+            card.appendChild(expandedWrap);
+          }
+
+          listEl.appendChild(card);
+        });
+      }
+
+      function renderApp() {
+        renderActiveView();
+        renderPastSessionsList();
+      }
+
+      // ==================== モーダル操作 ====================
+      function closeModal(id) {
+        var m = el(id);
+        if (m) m.classList.add("hidden");
+      }
+
+      function renderLocationChips(containerId, inputId) {
+        var box = el(containerId);
+        var inp = el(inputId);
+        if (!box || !inp) return;
+        box.innerHTML = "";
+        state.locations.slice(0, 8).forEach(function (loc) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold";
+          b.textContent = loc;
+          b.addEventListener("click", function () {
+            inp.value = loc;
+          });
+          box.appendChild(b);
+        });
+      }
+
+      function openStartModal() {
+        el("startLocInput").value = "";
+        el("startWeatherSelect").value = "☀️ 晴れ";
+        el("startTimeField").value = nowHHMM();
+        el("startNoteInput").value = "";
+        renderLocationChips("startLocHistoryChips", "startLocInput");
+        el("startModal").classList.remove("hidden");
+        setTimeout(function () { el("startLocInput").focus(); }, 60);
+      }
+
+      function openPastModal() {
+        el("pastDateField").value = todayYYYYMMDD();
+        el("pastWeatherField").value = "☀️ 晴れ";
+        el("pastStartField").value = "08:00";
+        el("pastEndField").value = "10:00";
+        el("pastLocField").value = "";
+        el("pastSummaryField").value = "";
+        renderLocationChips("pastLocHistoryChips", "pastLocField");
+        el("pastModal").classList.remove("hidden");
+      }
+
+      function getSessionById(sessionId) {
+        if (state.activeSession && state.activeSession.id === sessionId) return state.activeSession;
+        return state.sessions.find(function (s) { return s.id === sessionId; }) || null;
+      }
+
+      // 群れ選択時の「羽数（数値）」欄の有効/無効切り替え＆2×2グリッド描画
+      function syncFlockAndNumericUI() {
+        var ctx = state.birdEditCtx;
+        if (!ctx) return;
+
+        var grid = el("flockGrid");
+        var statusTxt = el("flockStatusText");
+        var counterBox = el("numericCounterBox");
+        var countInput = el("birdCountField");
+        var countLabel = el("birdCountLabel");
+        var btnMinus = el("btnCountMinus");
+        var btnPlus = el("btnCountPlus");
+
+        var selectedFlock = getFlockMeta(ctx.flockSize);
+
+        // 群れサイズ区分が選択中のときは上の「羽数（数値）」欄をグレーアウトして「—」表示
+        if (selectedFlock) {
+          counterBox.classList.add("bg-slate-100", "opacity-60");
+          counterBox.classList.remove("bg-white");
+          countInput.value = "—";
+          countInput.disabled = true;
+          countLabel.textContent = "羽数（群れ記録のため対象外）";
+          btnMinus.classList.add("text-slate-400");
+          btnPlus.classList.add("text-slate-400");
+        } else {
+          counterBox.classList.remove("bg-slate-100", "opacity-60");
+          counterBox.classList.add("bg-white");
+          if (countInput.value === "—" || !countInput.value) {
+            countInput.value = "1";
+          }
+          countInput.disabled = false;
+          countLabel.textContent = "羽数（数値）";
+          btnMinus.classList.remove("text-slate-400");
+          btnPlus.classList.remove("text-slate-400");
+        }
+
+        // 2×2 群れボタン描画
+        grid.innerHTML = "";
+        FLOCK_LEVELS.forEach(function (opt) {
+          var isSelected = ctx.flockSize === opt.key;
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "px-3 py-2.5 rounded-xl border transition flex items-center justify-between " +
+            (isSelected
+              ? "bg-[#214e39] text-white border-[#214e39] shadow-xs"
+              : "bg-white hover:bg-slate-50 text-slate-800 border-slate-300");
+
+          var left = document.createElement("span");
+          left.className = "text-xs font-extrabold";
+          left.textContent = opt.label;
+          btn.appendChild(left);
+
+          var right = document.createElement("span");
+          right.className = "text-[11px] font-bold " + (isSelected ? "text-[#b7e4c7]" : "text-slate-500");
+          right.textContent = opt.desc;
+          btn.appendChild(right);
+
+          btn.addEventListener("click", function () {
+            ctx.flockSize = isSelected ? null : opt.key;
+            if (!ctx.flockSize) {
+              countInput.value = "1";
+            }
+            syncFlockAndNumericUI();
+          });
+
+          grid.appendChild(btn);
+        });
+
+        statusTxt.textContent = selectedFlock
+          ? "選択中: " + selectedFlock.label + "（" + selectedFlock.desc + "）"
+          : "";
+      }
+
+      function renderFeatureToggles() {
+        var grid = el("featureToggleGrid");
+        var ctx = state.birdEditCtx;
+        if (!grid || !ctx) return;
+
+        grid.innerHTML = "";
+        FEATURE_OPTIONS.forEach(function (opt) {
+          var active = Boolean(ctx.features[opt.key]);
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "px-3 py-1.5 rounded-full text-xs font-bold border transition " +
+            (active
+              ? "bg-[#214e39] text-white border-[#214e39]"
+              : "bg-white hover:bg-slate-50 text-slate-700 border-slate-300");
+          btn.textContent = (active ? "✓ " : "") + opt.label;
+          btn.addEventListener("click", function () {
+            ctx.features[opt.key] = !ctx.features[opt.key];
+            renderFeatureToggles();
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function openBirdModal(mode, sessionId, entryId) {
+        var session = getSessionById(sessionId);
+        if (!session) return;
+
+        var delBtn = el("btnDeleteBird");
+        if (mode === "edit") {
+          var entry = (session.entries || []).find(function (e) { return e.id === entryId; });
+          if (!entry) return;
+
+          el("birdModalHeading").textContent = "🐦 記録を編集";
+          el("birdNameField").value = entry.name || "";
+          el("birdTimeField").value = entry.time || nowHHMM();
+          el("birdCountField").value = entry.flockSize ? "—" : String(entry.count || 1);
+          el("birdMemoField").value = entry.memo || "";
+
+          state.birdEditCtx = {
+            mode: "edit",
+            sessionId: sessionId,
+            entryId: entryId,
+            flockSize: entry.flockSize || null,
+            features: Object.assign({}, entry.features || {})
+          };
+          delBtn.classList.remove("hidden");
+        } else {
+          el("birdModalHeading").textContent = "🐦 鳥を記録（" + session.location + "）";
+          el("birdNameField").value = "";
+          el("birdTimeField").value = nowHHMM();
+          el("birdCountField").value = "1";
+          el("birdMemoField").value = "";
+
+          state.birdEditCtx = {
+            mode: "add",
+            sessionId: sessionId,
+            entryId: null,
+            flockSize: null,
+            features: { observed: true }
+          };
+          delBtn.classList.add("hidden");
+        }
+
+        renderBirdPredictChips();
+        syncFlockAndNumericUI();
+        renderFeatureToggles();
+        el("birdModal").classList.remove("hidden");
+        setTimeout(function () { el("birdNameField").focus(); }, 60);
+      }
+
+      function openMemoModal(mode, sessionId, entryId) {
+        var session = getSessionById(sessionId);
+        if (!session) return;
+
+        var delBtn = el("btnDeleteMemo");
+        if (mode === "edit") {
+          var entry = (session.entries || []).find(function (e) { return e.id === entryId; });
+          if (!entry) return;
+
+          el("memoModalHeading").textContent = "📝 フィールドメモを編集";
+          el("memoTimeField").value = entry.time || nowHHMM();
+          el("memoBodyField").value = entry.text || "";
+          state.memoEditCtx = { mode: "edit", sessionId: sessionId, entryId: entryId };
+          delBtn.classList.remove("hidden");
+        } else {
+          el("memoModalHeading").textContent = "📝 フィールドメモを追加";
+          el("memoTimeField").value = nowHHMM();
+          el("memoBodyField").value = "";
+          state.memoEditCtx = { mode: "add", sessionId: sessionId, entryId: null };
+          delBtn.classList.add("hidden");
+        }
+
+        el("memoModal").classList.remove("hidden");
+        setTimeout(function () { el("memoBodyField").focus(); }, 60);
+      }
+
+      // 観察種リスト・通算集計モーダル（観察回数のみ表示）
+      function openSpeciesModal() {
+        var speciesCountMap = {};
+        var totalRecords = 0;
+
+        function tally(sess) {
+          if (!sess || !Array.isArray(sess.entries)) return;
+          sess.entries.forEach(function (e) {
+            if (e.type === "bird" && e.name) {
+              totalRecords++;
+              speciesCountMap[e.name] = (speciesCountMap[e.name] || 0) + 1;
+            }
+          });
+        }
+
+        state.sessions.forEach(tally);
+        if (state.activeSession) tally(state.activeSession);
+
+        var ranking = Object.keys(speciesCountMap).map(function (name) {
+          return { name: name, count: speciesCountMap[name] };
+        }).sort(function (a, b) {
+          if (b.count !== a.count) return b.count - a.count;
+          return a.name.localeCompare(b.name, "ja");
+        });
+
+        el("statUniqueSpecies").textContent = String(ranking.length);
+        el("statTotalRecords").textContent = String(totalRecords);
+
+        var listBox = el("speciesRankingList");
+        listBox.innerHTML = "";
+
+        if (ranking.length === 0) {
+          var p = document.createElement("p");
+          p.className = "text-xs sm:text-sm text-slate-500 text-center py-6";
+          p.textContent = "まだ観察記録がありません。";
+          listBox.appendChild(p);
+        } else {
+          ranking.forEach(function (item, idx) {
+            var row = document.createElement("div");
+            row.className = "flex items-center justify-between px-4 py-3";
+
+            var left = document.createElement("div");
+            left.className = "text-sm font-extrabold text-slate-900";
+            left.textContent = (idx + 1) + ". " + item.name;
+            row.appendChild(left);
+
+            var right = document.createElement("div");
+            right.className = "text-xs font-bold text-slate-500";
+            right.textContent = item.count + "回";
+            row.appendChild(right);
+
+            listBox.appendChild(row);
+          });
+        }
+
+        el("speciesModal").classList.remove("hidden");
+      }
+
+      // 横断検索モーダル
+      function renderCrossSearchResults(keyword) {
+        var box = el("crossSearchResults");
+        if (!box) return;
+        box.innerHTML = "";
+
+        var kw = String(keyword || "").trim().toLowerCase();
+        var allSessions = (state.activeSession ? [state.activeSession] : []).concat(state.sessions);
+
+        var matched = allSessions.filter(function (s) {
+          if (!kw) return true;
+          var headText = [s.location, s.date, s.weather, s.summaryMemo].join(" ").toLowerCase();
+          if (headText.indexOf(kw) !== -1) return true;
+          return (s.entries || []).some(function (e) {
+            if (e.type === "memo") return String(e.text || "").toLowerCase().indexOf(kw) !== -1;
+            return String(e.name || "").toLowerCase().indexOf(kw) !== -1 ||
+              String(e.flockSize || "").toLowerCase().indexOf(kw) !== -1 ||
+              String(e.memo || "").toLowerCase().indexOf(kw) !== -1;
+          });
+        });
+
+        if (matched.length === 0) {
+          box.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">一致する記録が見つかりませんでした。</p>';
+          return;
+        }
+
+        matched.forEach(function (s) {
+          var st = calcSessionStats(s);
+          var item = document.createElement("div");
+          item.className = "p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100";
+
+          var top = document.createElement("div");
+          top.className = "flex items-center justify-between text-xs font-bold text-slate-600";
+          top.textContent = formatJpDate(s.date) + " / " + s.weather;
+          item.appendChild(top);
+
+          var title = document.createElement("div");
+          title.className = "text-sm font-extrabold text-slate-900 mt-0.5";
+          title.textContent = "📍 " + s.location + "（確認 " + st.speciesCount + "種）";
+          item.appendChild(title);
+
+          if (st.uniqueSpeciesOrder.length > 0) {
+            var spLine = document.createElement("div");
+            spLine.className = "text-xs text-slate-600 mt-1 truncate";
+            spLine.textContent = st.uniqueSpeciesOrder.join("・");
+            item.appendChild(spLine);
+          }
+
+          item.addEventListener("click", function () {
+            state.expandedMap[s.id] = true;
+            closeModal("searchModal");
+            renderPastSessionsList();
+          });
+
+          box.appendChild(item);
+        });
+      }
+
+      function openSearchModal() {
+        var inp = el("crossSearchInput");
+        inp.value = "";
+        renderCrossSearchResults("");
+        el("searchModal").classList.remove("hidden");
+        setTimeout(function () { inp.focus(); }, 60);
+      }
+
+      function openManageModal() {
+        var dump = JSON.stringify({
+          sessions: state.sessions,
+          activeSession: state.activeSession,
+          locations: state.locations,
+          customBirds: state.customBirds
+        });
+        var bytes = dump.length * 2;
+        var kb = bytes / 1024;
+        var label = kb >= 1024 ? (kb / 1024).toFixed(2) + " MB" : kb.toFixed(1) + " KB";
+
+        el("manageUsageLabel").textContent = "現在の使用容量目安: " + label;
+        var backend = Storage.getMode();
+        el("manageBackendLabel").textContent = backend === "indexeddb"
+          ? "保存ストレージ: IndexedDB（写真・記録を大容量保存）"
+          : (backend === "localstorage"
+            ? "保存ストレージ: localStorage（フォールバック）"
+            : "保存ストレージ: メモリ（JSON保存をご利用ください）");
+
+        el("restoreBox").classList.add("hidden");
+        state.pendingRestoreData = null;
+        el("manageModal").classList.remove("hidden");
+      }
+
+      function downloadJsonBackup() {
+        var data = {
+          app: "BirdStacker",
+          version: 5,
+          exportedAt: new Date().toISOString(),
+          sessions: state.sessions,
+          locations: state.locations,
+          customBirds: state.customBirds
+        };
+        var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "birdstacker_backup_" + todayYYYYMMDD() + ".json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("💾 JSONバックアップを保存しました");
+      }
+
+      function openLightbox(sessionId, index) {
+        var session = getSessionById(sessionId);
+        if (!session || !session.photos || !session.photos[index]) return;
+        state.lightboxCtx = { sessionId: sessionId, index: index };
+        el("lightboxImg").src = session.photos[index];
+        el("lightboxOverlay").classList.remove("hidden");
+      }
+
+      // ==================== イベントバインド ====================
+      function bindEvents() {
+        // モーダル閉じるボタン共通
+        document.querySelectorAll("[data-close-modal]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            closeModal(btn.getAttribute("data-close-modal"));
+          });
+        });
+
+        // ヘッダーボタン
+        el("btnOpenSpecies").addEventListener("click", openSpeciesModal);
+        el("btnOpenSearch").addEventListener("click", openSearchModal);
+        el("btnOpenManage").addEventListener("click", openManageModal);
+
+        // 待機画面ボタン
+        el("btnOpenStartModal").addEventListener("click", openStartModal);
+        el("btnOpenPastModal").addEventListener("click", openPastModal);
+
+        // 探鳥開始確定
+        el("btnConfirmStart").addEventListener("click", function () {
+          var loc = el("startLocInput").value.trim();
+          if (!loc) {
+            showToast("⚠️ 探鳥地名を入力してください");
+            el("startLocInput").focus();
+            return;
+          }
+          recordLocation(loc);
+
+          var chosenTime = el("startTimeField").value || nowHHMM();
+          var weather = el("startWeatherSelect").value || "☀️ 晴れ";
+          var note = el("startNoteInput").value.trim();
+
+          var initialEntries = [];
+          if (note) {
+            initialEntries.push({
+              id: uid("memo"),
+              type: "memo",
+              time: chosenTime,
+              text: note
+            });
+          }
+
+          state.activeSession = {
+            id: uid("sess"),
+            date: todayYYYYMMDD(),
+            startTime: chosenTime,
+            endTime: "",
+            weather: weather,
+            location: loc,
+            summaryMemo: "",
+            entries: initialEntries,
+            photos: []
+          };
+
+          persistAll().then(function () {
+            closeModal("startModal");
+            renderApp();
+            showToast("🔭 「" + loc + "」で探鳥を開始しました");
+          });
+        });
+
+        // 探鳥中の編集・操作
+        el("activeStartInput").addEventListener("change", function (e) {
+          if (!state.activeSession) return;
+          state.activeSession.startTime = e.target.value;
+          persistAll();
+        });
+        el("activeEndInput").addEventListener("change", function (e) {
+          if (!state.activeSession) return;
+          state.activeSession.endTime = e.target.value;
+          persistAll();
+        });
+        el("activeSummaryMemoInput").addEventListener("input", function (e) {
+          if (!state.activeSession) return;
+          state.activeSession.summaryMemo = e.target.value;
+          persistAll();
+        });
+
+        el("btnActiveAddBird").addEventListener("click", function () {
+          if (state.activeSession) openBirdModal("add", state.activeSession.id, null);
+        });
+        el("btnActiveAddMemo").addEventListener("click", function () {
+          if (state.activeSession) openMemoModal("add", state.activeSession.id, null);
+        });
+        el("btnActiveAddPhoto").addEventListener("click", function () {
+          if (state.activeSession) triggerPhotoUpload(state.activeSession.id);
+        });
+
+        el("btnFinishActive").addEventListener("click", function () {
+          if (!state.activeSession) return;
+          var done = state.activeSession;
+          if (!done.endTime) {
+            done.endTime = nowHHMM();
+          }
+          sortEntriesAsc(done);
+          state.sessions.unshift(done);
+          state.expandedMap[done.id] = true;
+          state.activeSession = null;
+
+          persistAll().then(function () {
+            renderApp();
+            showToast("✅ 「" + done.location + "」の探鳥をまとめました");
+          });
+        });
+
+        // 過去の探鳥記録追加確定
+        el("btnConfirmPast").addEventListener("click", function () {
+          var loc = el("pastLocField").value.trim();
+          if (!loc) {
+            showToast("⚠️ 探鳥地名を入力してください");
+            el("pastLocField").focus();
+            return;
+          }
+          recordLocation(loc);
+
+          var created = {
+            id: uid("sess"),
+            date: el("pastDateField").value || todayYYYYMMDD(),
+            startTime: el("pastStartField").value || "08:00",
+            endTime: el("pastEndField").value || "",
+            weather: el("pastWeatherField").value || "☀️ 晴れ",
+            location: loc,
+            summaryMemo: el("pastSummaryField").value.trim(),
+            entries: [],
+            photos: []
+          };
+
+          state.sessions.unshift(created);
+          state.expandedMap[created.id] = true;
+          persistAll().then(function () {
+            closeModal("pastModal");
+            renderApp();
+            showToast("📅 過去の探鳥ブロックを作成しました");
+          });
+        });
+
+        // 鳥の記録モーダル内イベント
+        el("birdNameField").addEventListener("input", renderBirdPredictChips);
+
+        el("btnCountMinus").addEventListener("click", function () {
+          var ctx = state.birdEditCtx;
+          if (!ctx) return;
+          if (ctx.flockSize) {
+            ctx.flockSize = null;
+            el("birdCountField").value = "1";
+            syncFlockAndNumericUI();
+            return;
+          }
+          var cur = parseInt(el("birdCountField").value, 10) || 1;
+          el("birdCountField").value = String(Math.max(1, cur - 1));
+        });
+
+        el("btnCountPlus").addEventListener("click", function () {
+          var ctx = state.birdEditCtx;
+          if (!ctx) return;
+          if (ctx.flockSize) {
+            ctx.flockSize = null;
+            el("birdCountField").value = "1";
+            syncFlockAndNumericUI();
+            return;
+          }
+          var cur = parseInt(el("birdCountField").value, 10) || 0;
+          el("birdCountField").value = String(cur + 1);
+        });
+
+        el("birdCountField").addEventListener("input", function () {
+          var ctx = state.birdEditCtx;
+          if (!ctx) return;
+          if (ctx.flockSize) {
+            ctx.flockSize = null;
+            syncFlockAndNumericUI();
+          }
+        });
+
+        el("btnClearFlock").addEventListener("click", function () {
+          var ctx = state.birdEditCtx;
+          if (!ctx) return;
+          ctx.flockSize = null;
+          el("birdCountField").value = "1";
+          syncFlockAndNumericUI();
+        });
+
+        el("btnSaveBird").addEventListener("click", function () {
+          var ctx = state.birdEditCtx;
+          if (!ctx) return;
+          var session = getSessionById(ctx.sessionId);
+          if (!session) return;
+
+          var name = el("birdNameField").value.trim();
+          if (!name) {
+            showToast("⚠️ 鳥名を入力してください");
+            el("birdNameField").focus();
+            return;
+          }
+
+          recordCustomBird(name);
+          var timeVal = el("birdTimeField").value || nowHHMM();
+          var memoVal = el("birdMemoField").value.trim();
+
+          // 群れ選択中は count: null とし、細かい数値羽数を保存しない
+          var finalFlock = ctx.flockSize || null;
+          var finalCount = null;
+          if (!finalFlock) {
+            var n = parseInt(el("birdCountField").value, 10);
+            finalCount = (!isNaN(n) && n >= 1) ? n : 1;
+          }
+
+          if (ctx.mode === "edit") {
+            var target = (session.entries || []).find(function (e) { return e.id === ctx.entryId; });
+            if (target) {
+              target.name = name;
+              target.time = timeVal;
+              target.count = finalCount;
+              target.flockSize = finalFlock;
+              target.features = Object.assign({}, ctx.features);
+              target.memo = memoVal;
+            }
+          } else {
+            session.entries.push({
+              id: uid("bird"),
+              type: "bird",
+              time: timeVal,
+              name: name,
+              count: finalCount,
+              flockSize: finalFlock,
+              features: Object.assign({}, ctx.features),
+              memo: memoVal
+            });
+          }
+
+          sortEntriesAsc(session);
+          persistAll().then(function () {
+            closeModal("birdModal");
+            renderApp();
+            showToast(ctx.mode === "edit" ? "✅ 記録を更新しました" : "🐦 " + name + " を記録しました");
+          });
+        });
+
+        el("btnDeleteBird").addEventListener("click", function () {
+          var ctx = state.birdEditCtx;
+          if (!ctx || ctx.mode !== "edit") return;
+          var session = getSessionById(ctx.sessionId);
+          if (!session) return;
+
+          session.entries = (session.entries || []).filter(function (e) { return e.id !== ctx.entryId; });
+          persistAll().then(function () {
+            closeModal("birdModal");
+            renderApp();
+            showToast("🗑️ 記録を削除しました");
+          });
+        });
+
+        // フィールドメモモーダル内イベント
+        el("btnSaveMemo").addEventListener("click", function () {
+          var ctx = state.memoEditCtx;
+          if (!ctx) return;
+          var session = getSessionById(ctx.sessionId);
+          if (!session) return;
+
+          var txt = el("memoBodyField").value.trim();
+          if (!txt) {
+            showToast("⚠️ メモ内容を入力してください");
+            el("memoBodyField").focus();
+            return;
+          }
+          var t = el("memoTimeField").value || nowHHMM();
+
+          if (ctx.mode === "edit") {
+            var target = (session.entries || []).find(function (e) { return e.id === ctx.entryId; });
+            if (target) {
+              target.time = t;
+              target.text = txt;
+            }
+          } else {
+            session.entries.push({
+              id: uid("memo"),
+              type: "memo",
+              time: t,
+              text: txt
+            });
+          }
+
+          sortEntriesAsc(session);
+          persistAll().then(function () {
+            closeModal("memoModal");
+            renderApp();
+            showToast(ctx.mode === "edit" ? "✅ メモを更新しました" : "📝 フィールドメモを追加しました");
+          });
+        });
+
+        el("btnDeleteMemo").addEventListener("click", function () {
+          var ctx = state.memoEditCtx;
+          if (!ctx || ctx.mode !== "edit") return;
+          var session = getSessionById(ctx.sessionId);
+          if (!session) return;
+
+          session.entries = (session.entries || []).filter(function (e) { return e.id !== ctx.entryId; });
+          persistAll().then(function () {
+            closeModal("memoModal");
+            renderApp();
+            showToast("🗑️ メモを削除しました");
+          });
+        });
+
+        // 写真追加（自動リサイズ＆JPEG圧縮）
+        el("hiddenPhotoInput").addEventListener("change", function (e) {
+          var files = e.target.files ? Array.prototype.slice.call(e.target.files) : [];
+          var targetId = state.photoTargetSessionId;
+          if (files.length === 0 || !targetId) return;
+          var session = getSessionById(targetId);
+          if (!session) return;
+
+          showToast("📷 写真を圧縮・保存中...");
+          Promise.all(files.map(compressPhotoFile)).then(function (urls) {
+            if (!Array.isArray(session.photos)) session.photos = [];
+            urls.forEach(function (u) { session.photos.push(u); });
+            return persistAll();
+          }).then(function () {
+            renderApp();
+            showToast("✅ " + files.length + "枚の写真を保存しました");
+          }).catch(function () {
+            showToast("⚠️ 写真の保存に失敗しました");
+          });
+        });
+
+        // ライトボックス
+        el("btnLightboxClose").addEventListener("click", function () {
+          el("lightboxOverlay").classList.add("hidden");
+          state.lightboxCtx = null;
+        });
+        el("btnLightboxDelete").addEventListener("click", function () {
+          if (!state.lightboxCtx) return;
+          var session = getSessionById(state.lightboxCtx.sessionId);
+          if (session && Array.isArray(session.photos)) {
+            session.photos.splice(state.lightboxCtx.index, 1);
+            persistAll().then(function () {
+              el("lightboxOverlay").classList.add("hidden");
+              state.lightboxCtx = null;
+              renderApp();
+              showToast("🗑️ 写真を削除しました");
+            });
+          }
+        });
+
+        // 横断検索入力
+        el("crossSearchInput").addEventListener("input", function (e) {
+          renderCrossSearchResults(e.target.value);
+        });
+
+        // JSON書き出し・復元
+        el("btnSpeciesExportJson").addEventListener("click", downloadJsonBackup);
+        el("btnBackupExport").addEventListener("click", downloadJsonBackup);
+
+        el("backupFileInput").addEventListener("change", function (e) {
+          var file = e.target.files && e.target.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            try {
+              var parsed = JSON.parse(ev.target.result);
+              var rawList = Array.isArray(parsed)
+                ? parsed
+                : (Array.isArray(parsed.sessions) ? parsed.sessions : null);
+              if (!rawList) {
+                showToast("⚠️ 有効なバックアップファイルではありません");
+                return;
+              }
+              state.pendingRestoreData = {
+                sessions: rawList.map(normalizeSession),
+                locations: Array.isArray(parsed.locations) ? parsed.locations : [],
+                customBirds: Array.isArray(parsed.customBirds) ? parsed.customBirds : []
+              };
+              el("restoreInfoText").textContent =
+                "読み込み成功: " + state.pendingRestoreData.sessions.length + "件の探鳥記録。復元方法を選択:";
+              el("restoreBox").classList.remove("hidden");
+            } catch (err) {
+              showToast("⚠️ JSONの読み込みに失敗しました");
+            }
+            e.target.value = "";
+          };
+          reader.readAsText(file);
+        });
+
+        el("btnRestoreMerge").addEventListener("click", function () {
+          if (!state.pendingRestoreData) return;
+          var idMap = {};
+          state.sessions.forEach(function (s) { idMap[s.id] = true; });
+          var added = 0;
+          state.pendingRestoreData.sessions.forEach(function (s) {
+            if (!idMap[s.id]) {
+              state.sessions.push(s);
+              recordLocation(s.location);
+              added++;
+            }
+          });
+          state.pendingRestoreData.locations.forEach(recordLocation);
+          state.pendingRestoreData.customBirds.forEach(recordCustomBird);
+
+          persistAll().then(function () {
+            closeModal("manageModal");
+            renderApp();
+            showToast("✅ " + added + "件を追加統合しました");
+          });
+        });
+
+        el("btnRestoreOverwrite").addEventListener("click", function () {
+          if (!state.pendingRestoreData) return;
+          state.sessions = state.pendingRestoreData.sessions;
+          if (state.pendingRestoreData.locations.length > 0) {
+            state.locations = state.pendingRestoreData.locations;
+          }
+          state.customBirds = state.pendingRestoreData.customBirds;
+
+          state.expandedMap = {};
+          if (state.sessions.length > 0) {
+            state.expandedMap[state.sessions[0].id] = true;
+          }
+
+          persistAll().then(function () {
+            closeModal("manageModal");
+            renderApp();
+            showToast("✅ " + state.sessions.length + "件で上書き復元しました");
+          });
+        });
+      }
+
+      // ==================== 起動処理 ====================
+      document.addEventListener("DOMContentLoaded", function () {
+        Storage.init().then(function () {
+          return initData();
+        }).then(function () {
+          bindEvents();
+          renderApp();
+        }).catch(function () {
+          bindEvents();
+          renderApp();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #f2f4f2;
+  --forest-header: #163828;
+  --forest-primary: #214e39;
+  --forest-accent: #2d6a4f;
+  --forest-soft: #eef5f0;
+  --forest-border: #9ec5b0;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Plus Jakarta Sans", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-page);
+  color: #111827;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* タイムライン縦線と丸印 */
+.timeline-list {
+  position: relative;
+  padding-left: 24px;
+}
+
+.timeline-list::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  background: #b7d3c2;
+}
+
+.timeline-row {
+  position: relative;
+}
+
+.timeline-row::before {
+  content: "";
+  position: absolute;
+  left: -21px;
+  top: 11px;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2.5px solid #2d6a4f;
+}
+
+.timeline-row.is-memo::before {
+  border-color: #d97706;
+  background: #fef3c7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

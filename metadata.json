@@ -1,0 +1,6 @@
+{
+  "name": "BirdStacker - 野鳥フィールドノート",
+  "description": "探鳥開始から観察記録・群れ集計・写真保存・JSONバックアップまでできる野鳥観察フィールドノートアプリ。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
